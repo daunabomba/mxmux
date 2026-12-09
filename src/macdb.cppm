@@ -48,6 +48,7 @@ private:
     static constexpr std::size_t IpWidth = 15;
     static constexpr std::size_t MacWidth = 17;
     static constexpr std::size_t RecordWidth = IpWidth + 1 + MacWidth + 1;
+    static constexpr std::streamoff RecordStep = static_cast<std::streamoff>(RecordWidth);
 
     static std::string makeRecord(IpAddr const &ip, MacAddress const &mac) {
         std::string ipStr = ip.to_string();
@@ -102,7 +103,7 @@ private:
                     offsets[*ipAddr] = offset;   // later records win
                 }
             }
-            offset += RecordWidth;
+            offset += RecordStep;
         }
         file.clear();   // clear EOF so seeks and writes work
         nextOffset = offset;
@@ -124,7 +125,7 @@ private:
         } else {
             pos = nextOffset;
             offsets[ip] = pos;
-            nextOffset += RecordWidth;
+            nextOffset += RecordStep;
         }
 
         file.seekp(pos);
