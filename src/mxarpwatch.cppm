@@ -29,7 +29,6 @@ export struct ArpEntries {
     std::unordered_map<IpAddr, std::pair<MacAddress, std::string>, IpAddrHash> cache;
     std::mutex lock;
     void processNew(IpAddr const &ipAddr, MacAddress const &macAddress, std::string const &interface);
-    void seedNew(IpAddr const &ipAddr, MacAddress const &macAddress, std::string const &interface);
     std::optional<std::pair<MacAddress, std::string>> getMacaddressAndInterface(IpAddr const &ipAddr);
 };
 
@@ -41,11 +40,6 @@ void ArpEntries::processNew(IpAddr const &ipAddr, MacAddress const &macAddress, 
     } else {
         cache.emplace(ipAddr, std::make_pair(macAddress, interface));
     }
-}
-
-void ArpEntries::seedNew(IpAddr const &ipAddr, MacAddress const &macAddress, std::string const &interface) {
-    std::lock_guard<std::mutex> sync(lock);
-    cache.emplace(ipAddr, std::make_pair(macAddress, interface));   // never overwrites an existing entry
 }
 
 std::optional<std::pair<MacAddress, std::string>> ArpEntries::getMacaddressAndInterface(IpAddr const &ipAddr) {
@@ -69,7 +63,7 @@ public:
     bool isWatching(IpAddr const &ipAddr) const;
     void scanExistingEntries();
     void update(IpAddr const &ipAddr, MacAddress const &macAddress) override;
-    void seed(IpAddr const &ipAddr, MacAddress const &macAddress) override;
+    void started() override { scanExistingEntries(); }   // runs after the file entries are loaded
 
 private:
     void parseNeigh(const nlmsghdr *h, unsigned int targetIfIndex);
@@ -87,13 +81,11 @@ MxArpWatch::MxArpWatch(ArpEntries &arpCache, std::string const &ifName, std::vec
     for (auto const &ip : ips) {
         watchedIps.insert(ip);
     }
-    scanExistingEntries();
 }
 
 MxArpWatch::MxArpWatch(ArpEntries &arpCache, std::string const &ifName, IpAddr const &ipAddr)
     : macCache(arpCache), interface(ifName) {
     watchedIps.insert(ipAddr);
-    scanExistingEntries();
 }
 
 void MxArpWatch::addWatchIp(IpAddr const &ipAddr) {
@@ -307,6 +299,9 @@ void MxArpWatch::parseNeigh(const nlmsghdr *h, unsigned int targetIfIndex) {
     }
 
     logDebug("MxArpWatch found existing ARP entry: IP " + parsedIp.to_string() + " MAC " + parsedMac.to_string() + " on " + ifName);
+    if (auto ref = arpSocket.lock()) {
+        ref->remember(parsedIp, parsedMac);
+    }
     macCache.processNew(parsedIp, parsedMac, ifName);
 }
 
@@ -320,16 +315,4 @@ void MxArpWatch::update(IpAddr const &ipAddr, MacAddress const &macAddress) {
         ifName = ref->getInterface();
     }
     macCache.processNew(ipAddr, macAddress, ifName);
-}
-
-void MxArpWatch::seed(IpAddr const &ipAddr, MacAddress const &macAddress) {
-    if (!isWatching(ipAddr)) {
-        return;
-    }
-    auto ref = arpSocket.lock();
-    std::string ifName = interface;
-    if (ref) {
-        ifName = ref->getInterface();
-    }
-    macCache.seedNew(ipAddr, macAddress, ifName);
 }

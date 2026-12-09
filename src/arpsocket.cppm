@@ -3,6 +3,7 @@ module;
 #include <atomic>
 #include <deque>
 #include <memory>
+#include <mutex>
 #include <string>
 
 export module arpsocket;
@@ -38,6 +39,7 @@ public:
     virtual void handleRead() override;
     virtual void handleError() override;
     std::string getInterface() const { return interface; }
+    void remember(IpAddr const &ipAddr, MacAddress const &macAddress);
 
 private:
     void bindAndAdd(std::shared_ptr<ArpSocket> const &me, std::shared_ptr<ArpSocketIf> const &newClient);
@@ -46,6 +48,7 @@ private:
     std::string interface;
     std::shared_ptr<ArpSocketIf> client;
     MacDb macDb;   // persisted to /run/mxmux.mac by default
+    std::mutex dbLock;
 };
 
 void ArpSocket::create(std::string const &ifname, std::shared_ptr<ArpSocketIf> const &newClient) {
@@ -77,11 +80,21 @@ void ArpSocket::disconnect() {
 
 ArpSocket::~ArpSocket() {}
 
+void ArpSocket::remember(IpAddr const &ipAddr, MacAddress const &macAddress) {
+    std::lock_guard<std::mutex> sync(dbLock);
+    macDb.upsert(ipAddr, macAddress);
+}
+
 void ArpSocket::handleRead() {
     IpAddr ipAddr;
     MacAddress macAddress;
     if (receiveArp(ipAddr, macAddress)) {
-        if (macDb.upsert(ipAddr, macAddress) != MacDb::Result::Unchanged) {
+        MacDb::Result result;
+        {
+            std::lock_guard<std::mutex> sync(dbLock);
+            result = macDb.upsert(ipAddr, macAddress);
+        }
+        if (result != MacDb::Result::Unchanged) {
             logDebug("IP: " + ipAddr.to_string() + " MAC: " + macAddress.to_string());
         }
         client->update(ipAddr, macAddress);
