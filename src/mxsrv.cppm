@@ -105,7 +105,7 @@ void MxSrv::wakeUpRemote(std::size_t const index) {
                  iFaceName + " with mac " + macAddress.to_string());
         Socket::sendWolPacket(iFaceName, macAddress, remotePort);
     } else {
-        logError("No entry for " + remoteAddr.to_string() + " in arp cahce");
+        logError("No entry for " + remoteAddr.to_string() + " in arp cache");
     }
 }
 

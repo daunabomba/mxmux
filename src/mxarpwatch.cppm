@@ -64,6 +64,7 @@ public:
     void scanExistingEntries();
     void update(IpAddr const &ipAddr, MacAddress const &macAddress) override;
     void started() override { scanExistingEntries(); }   // runs after the file entries are loaded
+    void seed(IpAddr const &ipAddr, MacAddress const &macAddress) override;
 
 private:
     void parseNeigh(const nlmsghdr *h, unsigned int targetIfIndex);
@@ -86,6 +87,12 @@ MxArpWatch::MxArpWatch(ArpEntries &arpCache, std::string const &ifName, std::vec
 MxArpWatch::MxArpWatch(ArpEntries &arpCache, std::string const &ifName, IpAddr const &ipAddr)
     : macCache(arpCache), interface(ifName) {
     watchedIps.insert(ipAddr);
+}
+
+// File entries are cached regardless of the watch list; the kernel scan and live ARP overwrite them
+void MxArpWatch::seed(IpAddr const &ipAddr, MacAddress const &macAddress) {
+    auto ref = arpSocket.lock();
+    macCache.processNew(ipAddr, macAddress, ref ? ref->getInterface() : interface);
 }
 
 void MxArpWatch::addWatchIp(IpAddr const &ipAddr) {

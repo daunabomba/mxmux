@@ -97,13 +97,20 @@ private:
         std::streamoff offset = 0;
 
         while (file.read(buf.data(), RecordWidth)) {
+            bool valid = false;
             if (buf[IpWidth] == ',' && buf[RecordWidth - 1] == '\n') {
                 auto ipAddr = IpAddr::fromString(trim(buf.substr(0, IpWidth)));
                 auto macAddr = MacAddress::fromString(buf.substr(IpWidth + 1, MacWidth));
                 if (ipAddr && macAddr) {
                     table[*ipAddr] = *macAddr;
                     offsets[*ipAddr] = offset;   // later records win
+                    logDebug("MacDb: entry IP " + ipAddr->to_string() + " MAC " + macAddr->to_string() +
+                             " at offset " + std::to_string(offset));
+                    valid = true;
                 }
+            }
+            if (!valid) {
+                logDebug("MacDb: skipping invalid record at offset " + std::to_string(offset));
             }
             offset += RecordStep;
         }
@@ -136,6 +143,9 @@ private:
         if (!file) {
             logDebug("MacDb: write failed for " + ip.to_string());
             file.clear();
+        } else {
+            logDebug("MacDb: wrote IP " + ip.to_string() + " MAC " + mac.to_string() + " at offset " +
+                     std::to_string(pos));
         }
     }
 
