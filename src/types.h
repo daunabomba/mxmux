@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cassert>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -194,6 +195,22 @@ struct IpAddr {
 
     void setFromNetwork(struct in6_addr &addr) { std::memcpy(&d8[0], &addr, d8.size()); }
 
+    static std::optional<IpAddr> fromString(std::string const &str) {
+        IpAddr result;
+        in_addr v4{};
+        if (inet_pton(AF_INET, str.c_str(), &v4) == 1) {
+            in_addr_t raw = v4.s_addr;
+            result.setIpV4(raw);
+            return result;
+        }
+        in6_addr v6{};
+        if (inet_pton(AF_INET6, str.c_str(), &v6) == 1) {
+            result.setFromNetwork(v6);
+            return result;
+        }
+        return std::nullopt;
+    }
+
     std::string to_string() const {
         char ip_str[INET6_ADDRSTRLEN];
         inet_ntop(AF_INET6, &d8[0], ip_str, sizeof ip_str);
@@ -271,6 +288,18 @@ struct MacAddress {
     }
 
     bool operator==(MacAddress const &rhs) const = default;
+
+    static std::optional<MacAddress> fromString(std::string const &str) {
+        if (str.size() != 3 * MAC_ADDR_LEN - 1) return std::nullopt;
+        MacAddress result{};
+        for (std::size_t i = 0; i < MAC_ADDR_LEN; ++i) {
+            std::size_t pos = i * 3;
+            if (i != 0 && str[pos - 1] != ':') return std::nullopt;
+            auto [ptr, ec] = std::from_chars(str.data() + pos, str.data() + pos + 2, result.mac[i], 16);
+            if (ec != std::errc{} || ptr != str.data() + pos + 2) return std::nullopt;
+        }
+        return result;
+    }
 
     std::uint8_t mac[MAC_ADDR_LEN];
 };

@@ -28,6 +28,10 @@ if(MX_ROUTER)
     add_compile_definitions(MX_ROUTER)
 endif()
 
+if(MXEVPORT)
+    add_compile_definitions(MXEVPORT)
+endif()
+
 if(MX_SMTPPROXY)
     add_compile_definitions(MX_SMTPPROXY)
 endif()
@@ -52,7 +56,7 @@ endif()
 
 set(INCLUDE_DIRECTORIES src)
 set(MODULE_FILES src/arpsocket.cppm src/dnspacket.cppm src/evdev.cppm src/engine.cppm src/event.cppm
-                 src/evinputdev.cppm src/kbdinputdev.cppm src/logger.cppm
+                 src/evinputdev.cppm src/kbdinputdev.cppm src/logger.cppm src/macdb.cppm
                  src/mouseinputdev.cppm src/mxarpwatch.cppm src/mxremote.cppm
                  src/mxsrv.cppm src/resolver.cppm src/router.cppm src/smtpproxy.cppm
                  src/semaphore.cppm src/socket.cppm src/tcplistener.cppm

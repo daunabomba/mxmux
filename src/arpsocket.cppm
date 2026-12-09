@@ -4,14 +4,14 @@ module;
 #include <deque>
 #include <memory>
 #include <string>
-#include <unordered_map>
+
+export module arpsocket;
 
 import utils;
 import socket;
 import logger;
 import engine;
-
-export module arpsocket;
+import macdb;
 
 export class ArpSocket;
 
@@ -42,7 +42,7 @@ private:
 private:
     std::string interface;
     std::shared_ptr<ArpSocketIf> client;
-    std::unordered_map<IpAddr, MacAddress, IpAddrHash> macTable;
+    MacDb macDb;   // persisted to /run/mxmux.mac by default
 };
 
 void ArpSocket::create(std::string const &ifname, std::shared_ptr<ArpSocketIf> const &newClient) {
@@ -74,10 +74,8 @@ void ArpSocket::handleRead() {
     IpAddr ipAddr;
     MacAddress macAddress;
     if (receiveArp(ipAddr, macAddress)) {
-        auto it = macTable.find(ipAddr);
-        if (it == macTable.end() || it->second != macAddress) {
+        if (macDb.upsert(ipAddr, macAddress) != MacDb::Result::Unchanged) {
             logDebug("IP: " + ipAddr.to_string() + " MAC: " + macAddress.to_string());
-            macTable[ipAddr] = macAddress;
         }
         client->update(ipAddr, macAddress);
     }
