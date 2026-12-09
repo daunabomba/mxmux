@@ -20,6 +20,9 @@ public:
     friend class ArpSocket;
     virtual ~ArpSocketIf() = default;
     virtual void update(IpAddr const &ipAddr, MacAddress const &macAddress) = 0;
+    // Called once per entry loaded from the persisted file; defaults to a normal update
+    virtual void seed(IpAddr const &ipAddr, MacAddress const &macAddress) { update(ipAddr, macAddress); }
+    virtual void started() {}
 
 protected:
     std::weak_ptr<ArpSocket> arpSocket;
@@ -54,6 +57,10 @@ void ArpSocket::create(std::string const &ifname, std::shared_ptr<ArpSocketIf> c
 void ArpSocket::bindAndAdd(std::shared_ptr<ArpSocket> const &me, std::shared_ptr<ArpSocketIf> const &newClient) {
     bind(interface);
     newClient->arpSocket = me;
+    for (auto const &[ip, mac] : macDb.entries()) {
+        newClient->seed(ip, mac);
+    }
+    newClient->started();
     std::shared_ptr<Socket> sockRef = me;
     Engine::add(sockRef);
 }

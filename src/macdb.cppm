@@ -33,6 +33,8 @@ public:
 
     std::size_t size() const { return table.size(); }
 
+    std::unordered_map<IpAddr, MacAddress, IpAddrHash> const &entries() const { return table; }
+
     Result upsert(IpAddr const &ip, MacAddress const &mac) {
         auto it = table.find(ip);
         if (it != table.end() && it->second == mac) return Result::Unchanged;
